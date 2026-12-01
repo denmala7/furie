@@ -173,6 +173,10 @@ body.simple .savebtn{font-size:18px;min-height:50px;min-width:110px}
 body.simple .ibtn{width:52px;min-height:50px}
 body.simple .big b{font-size:22px}
 
+/* times */
+.tres2{display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}
+.tres2 .tres{margin:0}
+.grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 /* my position + backup */
 .locbtn{width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:10px;box-shadow:0 2px 10px #0003}
 .locbtn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
@@ -311,7 +315,10 @@ body.simple .big b{font-size:22px}
       <div><b id="dDist"></b><span>km</span></div>
       <div><b id="dUp"></b><span>m dislivello +</span></div>
       <div><b id="dDown"></b><span>m dislivello −</span></div>
-      <div><b id="dTime"></b><span>tempo stimato (h:mm)</span></div>
+    </div>
+    <div class="grid g2">
+      <div><b id="dTime"></b><span>tempo in piano (h:mm)</span></div>
+      <div><b id="dTimeUp"></b><span>tempo con dislivello (h:mm)</span></div>
       <div><b id="dMax"></b><span>quota max (m)</span></div>
       <div><b id="dMin"></b><span>quota min (m)</span></div>
     </div>
@@ -344,7 +351,7 @@ body.simple .big b{font-size:22px}
   </div>
   <div id="bottom">
     <div class="pane" data-p="alt"><div class="fig"><canvas id="prof"></canvas><div class="empty" id="empty">Il profilo altimetrico comparirà qui</div></div></div>
-    <div class="pane" data-p="tempo"><div class="tres"><b id="time">–</b><span>tempo stimato (ore:minuti)</span></div><div class="target" id="eTarget"><span class="tl">Obiettivo per il tempo stimato</span><div class="seg"><button data-m="pace">Passo</button><button data-m="speed">Velocità</button></div><label class="tin"><input type="text" inputmode="decimal" aria-label="Obiettivo"><span class="unit"></span></label></div></div>
+    <div class="pane" data-p="tempo"><div class="tres2"><div class="tres"><b id="time">–</b><span>in piano (h:mm)</span></div><div class="tres"><b id="timeUp">–</b><span>con dislivello (h:mm)</span></div></div><div class="target" id="eTarget"><span class="tl">Obiettivo per il tempo stimato</span><div class="seg"><button data-m="pace">Passo</button><button data-m="speed">Velocità</button></div><label class="tin"><input type="text" inputmode="decimal" aria-label="Obiettivo"><span class="unit"></span></label></div></div>
     <div class="pane" data-p="opz"><div class="opts" id="opts"><button id="loop" data-tool="loop"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>Chiudi giro</button><button id="rev" data-tool="rev"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverti</button><button id="gpx" data-tool="gpx"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Scarica</button><button id="clear" class="danger" data-tool="clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Cancella</button></div></div>
     <div class="pane" data-p="cerca"><form id="search"><input type="text" id="q" placeholder="Cerca un luogo…" autocomplete="off"><button>Vai</button></form></div>
     <div class="stats">
@@ -491,6 +498,14 @@ function fmtTime(distM,sp){
   const m=Math.round(distM/1000/sp*60);
   return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
 }
+const VAM={road:700,gravel:550,mtb:450,fondo:450};
+function fmtTimeUp(t,sp,s){
+  if(!sp||!t.dist)return '–';
+  const km=t.dist/1000;
+  const m=Math.round(s==='run'||s==='trail'?(km+t.up/100)/sp*60:km/sp*60+t.up/(VAM[s]||550)*60);
+  return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+}
+function showTimes(a,b,t,s){const sp=speedOf(targets()[s]||DEF_T.trail);$(a).textContent=fmtTime(t.dist,sp);$(b).textContent=fmtTimeUp(t,sp,s)}
 function targetUI(root,getSport,onChange){
   const inp=root.querySelector('input'),btns=root.querySelectorAll('button'),unit=root.querySelector('.unit');
   const sync=()=>{
@@ -613,7 +628,7 @@ function drawMarkers(){
     const icon=i===0?flagIcon(false):last?flagIcon(true):L.divIcon({className:'wp',iconSize:matchMedia('(pointer:coarse)').matches?[26,26]:[18,18]});
     const m=L.marker([w.lat,w.lng],{icon,draggable:drawOn,interactive:drawOn,zIndexOffset:i===0||last?500:0}).addTo(map);
     m.on('dragstart',snapshot);
-    m.on('dragend',()=>{const ll=m.getLatLng();w.lat=ll.lat;w.lng=ll.lng;update()});
+    m.on('dragend',()=>{const ll=m.getLatLng();w.lat=ll.lat;w.lng=ll.lng;if(w.imp){w.snap=snapOn;delete w.imp}const n=wps[i+1];if(n&&n.imp)n.snap=snapOn;update()});
     m.on('click',()=>{snapshot();wps.splice(i,1);update()});
     markers.push(m);
   });
@@ -651,7 +666,7 @@ function insertPoint(c){
   const P=[+(a[0]+(b[0]-a[0])*t).toFixed(6),+(a[1]+(b[1]-a[1])*t).toFixed(6),a[2]!=null&&b[2]!=null?Math.round(a[2]+(b[2]-a[2])*t):null];
   const wa=wps[best.k],wb=wps[best.k+1];
   if((P[0]===wa.lat&&P[1]===wa.lng)||(P[0]===wb.lat&&P[1]===wb.lng))return true;
-  const w={lat:P[0],lng:P[1],snap:wb.snap},prof=wb.snap?PROFILES[sport]:'line';
+  const w={lat:P[0],lng:P[1],snap:wb.snap,imp:wb.imp},prof=wb.snap?PROFILES[sport]:'line';
   const A={key:[wa.lat,wa.lng,w.lat,w.lng,prof].join(','),pts:[...s.pts.slice(0,best.j+1),P]};
   const B={key:[w.lat,w.lng,wb.lat,wb.lng,prof].join(','),pts:[P,...s.pts.slice(best.j+1)]};
   pool.set(A.key,A.pts);pool.set(B.key,B.pts);
@@ -698,11 +713,11 @@ function render(){
   $('dist').textContent=fmt(track.dist/1000,1);
   $('up').textContent=fmt(Math.round(track.up));
   $('down').textContent=fmt(Math.round(track.down));
-  $('time').textContent=fmtTime(track.dist,speedOf(targets()[sport]));
+  showTimes('time','timeUp',track,sport);
   store.set('segs',segs.filter(s=>!s.pending&&!s.failed).map(s=>({key:s.key,pts:s.pts})));
   drawProf();
 }
-const syncE=targetUI($('eTarget'),()=>sport,()=>{$('time').textContent=fmtTime(track.dist,speedOf(targets()[sport]))});
+const syncE=targetUI($('eTarget'),()=>sport,()=>showTimes('time','timeUp',track,sport));
 const drawProf=profile($('prof'),$('empty'),()=>track,p=>{if(!map)return;p?hover.setLatLng([p[0],p[1]]).addTo(map):hover.remove()});
 
 function loadIntoEditor(f){
@@ -754,7 +769,7 @@ $('search').addEventListener('submit',async ev=>{
 /* ---------- detail ---------- */
 let mini,miniLines,miniFlags,miniHover,dTrack=stats([]),dCur=null;
 const dSport=()=>dCur&&DEF_T[dCur.sport]?dCur.sport:'trail';
-const updDTime=()=>{$('dTime').textContent=fmtTime(dTrack.dist,speedOf(targets()[dSport()]))};
+const updDTime=()=>showTimes('dTime','dTimeUp',dTrack,dSport());
 const syncD=targetUI($('dTarget'),dSport,updDTime);
 const drawDProf=profile($('dProf'),$('dEmpty'),()=>dTrack,p=>{if(!mini)return;p?miniHover.setLatLng([p[0],p[1]]).addTo(mini):miniHover.remove()});
 function showDetail(id){
@@ -860,7 +875,7 @@ function showExplore(){
       L.polyline(ll,{color:'#fff',weight:8,opacity:.85,interactive:false}).addTo(xgroup);
       L.polyline(ll,{color:COL[f.sport]||COL.trail,weight:4.5,interactive:false}).addTo(xgroup);
       const tap=L.polyline(ll,{color:'#000',weight:22,opacity:0}).addTo(xgroup);
-      tap.bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(SPORT[f.sport]||'')+' · '+fmt(t.dist/1000,1)+' km · '+fmt(Math.round(t.up))+' m D+<br>Tempo stimato '+fmtTime(t.dist,speedOf(targets()[f.sport]||DEF_T.trail))+'<br><a href="#percorso-'+esc(f.id)+'">Apri dettagli</a>');
+      tap.bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(SPORT[f.sport]||'')+' · '+fmt(t.dist/1000,1)+' km · '+fmt(Math.round(t.up))+' m D+<br>Tempo '+fmtTime(t.dist,speedOf(targets()[f.sport]||DEF_T.trail))+' in piano · '+fmtTimeUp(t,speedOf(targets()[f.sport]||DEF_T.trail),f.sport)+' con dislivello<br><a href="#percorso-'+esc(f.id)+'">Apri dettagli</a>');
     });
     if(list.length)xmap.fitBounds(xgroup.getBounds(),{padding:[50,50]});
   },30);
@@ -954,7 +969,7 @@ function importTrack(p,name){
   const xy=proj(geo);
   let tol=15,idx=rdp(xy,tol);
   while(idx.length>60){tol*=1.5;idx=rdp(xy,tol)}
-  wps=idx.map(i=>({lat:geo[i][0],lng:geo[i][1],snap:false}));
+  wps=idx.map(i=>({lat:geo[i][0],lng:geo[i][1],snap:false,imp:true}));
   segs=[];
   for(let k=1;k<idx.length;k++){const a=wps[k-1],b=wps[k];segs.push({key:[a.lat,a.lng,b.lat,b.lng,'line'].join(','),pts:geo.slice(idx[k-1],idx[k]+1)})}
   editingId=null;store.set('editing',null);history=[];future=[];importName=name;
