@@ -177,6 +177,7 @@ body.simple .big b{font-size:22px}
 .tres2{display:grid;grid-template-columns:1fr 1fr;margin-bottom:10px}
 .tres2 .tres{margin:0}
 .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.target .tin{grid-column:1/-1}
 /* my position + backup */
 .locbtn{width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:10px;box-shadow:0 2px 10px #0003}
 .locbtn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
@@ -317,12 +318,12 @@ body.simple .big b{font-size:22px}
       <div><b id="dDown"></b><span>m dislivello −</span></div>
     </div>
     <div class="grid g2">
-      <div><b id="dTime"></b><span>tempo in piano (h:mm)</span></div>
-      <div><b id="dTimeUp"></b><span>tempo con dislivello (h:mm)</span></div>
+      <div><b id="dPace"></b><span>passo medio (min/km)</span></div>
+      <div><b id="dSpeed"></b><span>velocità media (km/h)</span></div>
       <div><b id="dMax"></b><span>quota max (m)</span></div>
       <div><b id="dMin"></b><span>quota min (m)</span></div>
     </div>
-    <div class="target" id="dTarget" style="margin-bottom:14px"><span class="tl">Il tuo obiettivo</span><div class="seg"><button data-m="pace">Passo</button><button data-m="speed">Velocità</button></div><label class="tin"><input type="text" inputmode="decimal" aria-label="Obiettivo"><span class="unit"></span></label></div>
+    <div class="target" style="margin-bottom:14px"><span class="tl">In quanto tempo vuoi farlo?</span><label class="tin"><input type="text" id="dDur" inputmode="decimal" placeholder="es. 2:30" aria-label="Durata"><span class="unit">ore:minuti</span></label></div>
     <div class="fig"><canvas id="dProf"></canvas><div class="empty" id="dEmpty">Profilo non disponibile</div></div>
     <div class="acts">
       <button class="primary" id="dGpx">Scarica GPX</button>
@@ -351,7 +352,7 @@ body.simple .big b{font-size:22px}
   </div>
   <div id="bottom">
     <div class="pane" data-p="alt"><div class="fig"><canvas id="prof"></canvas><div class="empty" id="empty">Il profilo altimetrico comparirà qui</div></div></div>
-    <div class="pane" data-p="tempo"><div class="tres2"><div class="tres"><b id="time">–</b><span>in piano (h:mm)</span></div><div class="tres"><b id="timeUp">–</b><span>con dislivello (h:mm)</span></div></div><div class="target" id="eTarget"><span class="tl">Obiettivo per il tempo stimato</span><div class="seg"><button data-m="pace">Passo</button><button data-m="speed">Velocità</button></div><label class="tin"><input type="text" inputmode="decimal" aria-label="Obiettivo"><span class="unit"></span></label></div></div>
+    <div class="pane" data-p="tempo"><div class="tres2"><div class="tres"><b id="avgPace">–</b><span>passo medio (min/km)</span></div><div class="tres"><b id="avgSpeed">–</b><span>velocità media (km/h)</span></div></div><div class="target"><span class="tl">In quanto tempo vuoi farlo?</span><label class="tin"><input type="text" id="eDur" inputmode="decimal" placeholder="es. 2:30" aria-label="Durata"><span class="unit">ore:minuti</span></label></div></div>
     <div class="pane" data-p="opz"><div class="opts" id="opts"><button id="loop" data-tool="loop"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>Chiudi giro</button><button id="rev" data-tool="rev"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverti</button><button id="gpx" data-tool="gpx"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Scarica</button><button id="clear" class="danger" data-tool="clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Cancella</button></div></div>
     <div class="pane" data-p="cerca"><form id="search"><input type="text" id="q" placeholder="Cerca un luogo…" autocomplete="off"><button>Vai</button></form></div>
     <div class="stats">
@@ -481,51 +482,23 @@ function gpx(name,t){
   document.body.appendChild(a);a.click();a.remove();
 }
 
-/* ---------- estimated time ---------- */
-const DEF_T={run:{m:'pace',v:'5:30'},trail:{m:'pace',v:'7:00'},road:{m:'speed',v:'25'},gravel:{m:'speed',v:'20'},mtb:{m:'speed',v:'15'},fondo:{m:'speed',v:'12'}};
-const targets=()=>Object.assign({},DEF_T,store.get('targets')||{});
-function speedOf(t){
-  const s=String(t.v||'').trim().replace(',','.');
-  if(t.m==='pace'){
-    let min;
-    if(s.includes(':')){const [a,b]=s.split(':');min=(+a||0)+(+b||0)/60}else min=+s;
-    return min>0?60/min:null;
-  }
-  const v=+s;return v>0?v:null;
+/* ---------- duration -> average pace & speed ---------- */
+function parseDur(v){
+  const s=String(v||'').trim().replace(',','.');if(!s)return null;
+  let m;if(s.includes(':')){const [h,mm]=s.split(':');m=(+h||0)*60+(+mm||0)}else m=(+s)*60;
+  return m>0?m:null;
 }
-function fmtTime(distM,sp){
-  if(!sp||!distM)return '–';
-  const m=Math.round(distM/1000/sp*60);
-  return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
+function showAvg(distM,dur,pEl,sEl){
+  const m=parseDur(dur),km=distM/1000;
+  if(!m||!km){$(pEl).textContent='–';$(sEl).textContent='–';return}
+  const ps=Math.round(m/km*60);
+  $(pEl).textContent=Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0');
+  $(sEl).textContent=fmt(km/(m/60),1);
 }
-const VAM={road:700,gravel:550,mtb:450,fondo:450};
-function fmtTimeUp(t,sp,s){
-  if(!sp||!t.dist)return '–';
-  const km=t.dist/1000;
-  const m=Math.round(s==='run'||s==='trail'?(km+t.up/100)/sp*60:km/sp*60+t.up/(VAM[s]||550)*60);
-  return Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
-}
-function showTimes(a,b,t,s){const sp=speedOf(targets()[s]||DEF_T.trail);$(a).textContent=fmtTime(t.dist,sp);$(b).textContent=fmtTimeUp(t,sp,s)}
-function targetUI(root,getSport,onChange){
-  const inp=root.querySelector('input'),btns=root.querySelectorAll('button'),unit=root.querySelector('.unit');
-  const sync=()=>{
-    const t=targets()[getSport()];
-    btns.forEach(b=>b.classList.toggle('on',b.dataset.m===t.m));
-    inp.value=t.v;inp.placeholder=t.m==='pace'?'es. 6:30':'es. 25';
-    unit.textContent=t.m==='pace'?'min/km':'km/h';
-  };
-  const put=t=>{const all=targets();all[getSport()]=t;store.set('targets',all);onChange()};
-  btns.forEach(b=>b.addEventListener('click',()=>{
-    const cur=targets()[getSport()];if(cur.m===b.dataset.m)return;
-    const sp=speedOf(cur);let v='';
-    if(sp){
-      if(b.dataset.m==='speed')v=fmt(sp,1);
-      else{const secs=Math.round(3600/sp);v=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0')}
-    }
-    put({m:b.dataset.m,v});sync();
-  }));
-  inp.addEventListener('input',()=>{const cur=targets()[getSport()];put({m:cur.m,v:inp.value})});
-  return sync;
+function avgText(distM,dur){
+  const m=parseDur(dur),km=distM/1000;if(!m||!km)return '';
+  const ps=Math.round(m/km*60);
+  return '<br>In '+Math.floor(m/60)+':'+String(Math.round(m%60)).padStart(2,'0')+' · '+Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0')+' min/km · '+fmt(km/(m/60),1)+' km/h';
 }
 
 /* ---------- dialog ---------- */
@@ -555,6 +528,7 @@ let segs=(store.get('segs')||[]);
 let editingId=store.get('editing')||null;
 let history=[],future=[];
 let snapOn=store.get('snap')!==false;
+let dur=store.get('dur')||'';
 let track=stats([]);
 const cache=new Map(),pool=new Map();
 const markers=[];
@@ -619,7 +593,8 @@ function pane(p){
   document.querySelectorAll('#band [data-p]').forEach(x=>x.classList.toggle('on',x.dataset.p===openP));
   setTimeout(()=>{if(map)map.invalidateSize();if(openP==='alt')drawProf()},0);
 }
-function setSport(s){sport=s;store.set('sport',s);document.querySelectorAll('#sport button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));syncE()}
+function setSport(s){sport=s;store.set('sport',s)}
+function setDur(v){dur=v||'';store.set('dur',dur);if($('eDur').value!==dur)$('eDur').value=dur;showAvg(track.dist,dur,'avgPace','avgSpeed')}
 
 function drawMarkers(){
   markers.forEach(m=>m.remove());markers.length=0;
@@ -713,16 +688,16 @@ function render(){
   $('dist').textContent=fmt(track.dist/1000,1);
   $('up').textContent=fmt(Math.round(track.up));
   $('down').textContent=fmt(Math.round(track.down));
-  showTimes('time','timeUp',track,sport);
+  showAvg(track.dist,dur,'avgPace','avgSpeed');
   store.set('segs',segs.filter(s=>!s.pending&&!s.failed).map(s=>({key:s.key,pts:s.pts})));
   drawProf();
 }
-const syncE=targetUI($('eTarget'),()=>sport,()=>showTimes('time','timeUp',track,sport));
+$('eDur').addEventListener('input',()=>setDur($('eDur').value));
 const drawProf=profile($('prof'),$('empty'),()=>track,p=>{if(!map)return;p?hover.setLatLng([p[0],p[1]]).addTo(map):hover.remove()});
 
 function loadIntoEditor(f){
   wps=JSON.parse(JSON.stringify(f.wps));segs=JSON.parse(JSON.stringify(f.segs||[]));
-  editingId=f.id;store.set('editing',editingId);setSport(f.sport||'trail');history=[];future=[];
+  editingId=f.id;store.set('editing',editingId);setSport(f.sport||'trail');setDur(f.dur);history=[];future=[];
   store.set('wps',wps);
 }
 
@@ -732,7 +707,7 @@ async function saveRoute(){
   const cur=list.find(f=>f.id===editingId);
   const name=await dialog({title:cur?'Aggiorna percorso':'Salva nei preferiti',input:cur?cur.name:importName,ok:'Salva'});
   if(!name)return;
-  const f={id:cur?cur.id:Date.now().toString(36),name,sport,date:cur?cur.date:Date.now(),updated:Date.now(),wps,
+  const f={id:cur?cur.id:Date.now().toString(36),name,sport,dur,date:cur?cur.date:Date.now(),updated:Date.now(),wps,
     segs:segs.filter(s=>!s.pending).map(s=>({key:s.key,pts:s.pts}))};
   const next=cur?list.map(x=>x.id===f.id?f:x):[f,...list];
   if(!setFavs(next)){msg('Spazio esaurito: elimina qualche percorso dai preferiti.');return}
@@ -768,9 +743,7 @@ $('search').addEventListener('submit',async ev=>{
 
 /* ---------- detail ---------- */
 let mini,miniLines,miniFlags,miniHover,dTrack=stats([]),dCur=null;
-const dSport=()=>dCur&&DEF_T[dCur.sport]?dCur.sport:'trail';
-const updDTime=()=>showTimes('dTime','dTimeUp',dTrack,dSport());
-const syncD=targetUI($('dTarget'),dSport,updDTime);
+$('dDur').addEventListener('input',()=>{if(!dCur)return;const v=$('dDur').value;dCur.dur=v;setFavs(favs().map(x=>x.id===dCur.id?Object.assign(x,{dur:v}):x));showAvg(dTrack.dist,v,'dPace','dSpeed')});
 const drawDProf=profile($('dProf'),$('dEmpty'),()=>dTrack,p=>{if(!mini)return;p?miniHover.setLatLng([p[0],p[1]]).addTo(mini):miniHover.remove()});
 function showDetail(id){
   const f=favs().find(x=>x.id===id);
@@ -786,7 +759,7 @@ function showDetail(id){
   $('dMax').textContent=dTrack.max==null?'–':fmt(Math.round(dTrack.max));
   $('dMin').textContent=dTrack.min==null?'–':fmt(Math.round(dTrack.min));
   $('dSub').textContent=(SPORT[f.sport]||'')+' · creato il '+new Date(f.date).toLocaleDateString('it-IT');
-  syncD();updDTime();
+  $('dDur').value=f.dur||'';showAvg(dTrack.dist,f.dur,'dPace','dSpeed');
   if(!mini){
     mini=noFlag(L.map('mini',{zoomControl:false,attributionControl:true,dragging:true,scrollWheelZoom:false}));
     tiles()['Topografica'].addTo(mini);
@@ -830,7 +803,7 @@ $('favList').addEventListener('click',e=>{const b=e.target.closest('.fav');if(b)
 $('bkSave').addEventListener('click',()=>{
   const list=favs();
   if(!list.length){info('Nessun percorso','Non hai ancora percorsi da salvare nel backup.');return}
-  const data={app:'Furia #1',version:1,date:new Date().toISOString(),favs:list,targets:store.get('targets')||null};
+  const data={app:'Furia #1',version:1,date:new Date().toISOString(),favs:list};
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   a.download='furia1-backup-'+new Date().toISOString().slice(0,10)+'.json';
@@ -847,7 +820,6 @@ $('bkFile').addEventListener('change',async()=>{
   if(!add&&!upd){await info('Niente di nuovo','Hai già tutti i percorsi di questo backup.');return}
   const next=[...byId.values()].sort((a,b)=>(b.date||0)-(a.date||0));
   if(!setFavs(next)){await info('Spazio esaurito','Elimina qualche percorso e riprova.');return}
-  if(data.targets&&!store.get('targets'))store.set('targets',data.targets);
   showFavs();
   await info('Backup caricato',(add?(add===1?'1 percorso aggiunto':add+' percorsi aggiunti'):'')+(add&&upd?', ':'')+(upd?(upd===1?'1 aggiornato':upd+' aggiornati'):'')+'.');
 });
@@ -875,7 +847,7 @@ function showExplore(){
       L.polyline(ll,{color:'#fff',weight:8,opacity:.85,interactive:false}).addTo(xgroup);
       L.polyline(ll,{color:COL[f.sport]||COL.trail,weight:4.5,interactive:false}).addTo(xgroup);
       const tap=L.polyline(ll,{color:'#000',weight:22,opacity:0}).addTo(xgroup);
-      tap.bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(SPORT[f.sport]||'')+' · '+fmt(t.dist/1000,1)+' km · '+fmt(Math.round(t.up))+' m D+<br>Tempo '+fmtTime(t.dist,speedOf(targets()[f.sport]||DEF_T.trail))+' in piano · '+fmtTimeUp(t,speedOf(targets()[f.sport]||DEF_T.trail),f.sport)+' con dislivello<br><a href="#percorso-'+esc(f.id)+'">Apri dettagli</a>');
+      tap.bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(SPORT[f.sport]||'')+' · '+fmt(t.dist/1000,1)+' km · '+fmt(Math.round(t.up))+' m D+'+avgText(t.dist,f.dur)+'<br><a href="#percorso-'+esc(f.id)+'">Apri dettagli</a>');
     });
     if(list.length)xmap.fitBounds(xgroup.getBounds(),{padding:[50,50]});
   },30);
@@ -972,7 +944,7 @@ function importTrack(p,name){
   wps=idx.map(i=>({lat:geo[i][0],lng:geo[i][1],snap:false,imp:true}));
   segs=[];
   for(let k=1;k<idx.length;k++){const a=wps[k-1],b=wps[k];segs.push({key:[a.lat,a.lng,b.lat,b.lng,'line'].join(','),pts:geo.slice(idx[k-1],idx[k]+1)})}
-  editingId=null;store.set('editing',null);history=[];future=[];importName=name;
+  editingId=null;store.set('editing',null);history=[];future=[];importName=name;setDur('');
   store.set('wps',wps);store.set('segs',segs);
 }
 $('goImport').addEventListener('click',()=>{$('gpxFile').value='';$('gpxFile').click()});
@@ -995,7 +967,7 @@ function showHome(){
   $('createSub').textContent=wps.length&&!editingId?'Riprendi la traccia in corso':'Disegna una nuova traccia';
 }
 $('goCreate').addEventListener('click',async()=>{
-  const reset=()=>{importName='';editingId=null;store.set('editing',null);wps=[];segs=[];history=[];store.set('wps',wps);store.set('segs',[])};
+  const reset=()=>{importName='';setDur('');editingId=null;store.set('editing',null);wps=[];segs=[];history=[];store.set('wps',wps);store.set('segs',[])};
   if(editingId)reset();
   else if(wps.length){
     const r=await dialog({title:'Hai una traccia in corso',text:'Vuoi riprenderla o iniziarne una nuova?',ok:'Riprendi',cancel:'Nuova'});
@@ -1038,6 +1010,7 @@ window.addEventListener('hashchange',router);
 setSport(sport);
 setSnap(snapOn);
 setDraw(true);
+$('eDur').value=dur;
 router();
 }
 </script>
