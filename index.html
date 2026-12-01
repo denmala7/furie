@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Furia #1">
-<title>Furia #1</title>
+<meta name="apple-mobile-web-app-title" content="Furie">
+<title>Furie</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20xmlns%3Axlink%3D%22http%3A//www.w3.org/1999/xlink%22%20viewBox%3D%220%200%20128%20128%22%3E%20%3Cdefs%3E%20%3CclipPath%20id%3D%22c%22%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2264%22%20r%3D%2264%22/%3E%3C/clipPath%3E%20%3ClinearGradient%20id%3D%22bg%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23748f60%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2336462b%22/%3E%3C/linearGradient%3E%20%3Cg%20id%3D%22half%22%3E%20%3Cpath%20d%3D%22M64%2010L68%2015L71%2024L69%2032L70%2042L76%2048L98%2026L127%2040Q116%2048%20116%2058Q104%2056%20100%2066Q88%2062%2078%2068L74%2078L67%2088L64%2088Z%22/%3E%20%3Cpath%20d%3D%22M70%2022L84%2032L69%2028Z%22/%3E%20%3Cpath%20d%3D%22M73%2076L83%2082L80%2086L71%2080Z%20M75%2050L83%2046L84%2050L76%2054Z%22/%3E%20%3C/g%3E%20%3Cg%20id%3D%22dragon%22%3E%20%3Cuse%20xlink%3Ahref%3D%22%23half%22/%3E%20%3Cuse%20xlink%3Ahref%3D%22%23half%22%20transform%3D%22translate%28128%200%29%20scale%28-1%201%29%22/%3E%20%3Cpath%20d%3D%22M66%2086Q71%2098%2063%20106Q57%20112%2062%20119%22%20fill%3D%22none%22%20stroke%3D%22currentColor%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22/%3E%20%3Cpath%20d%3D%22M62%20116L56%20122L63%20128L69%20122Z%22/%3E%20%3C/g%3E%20%3C/defs%3E%20%3Cg%20clip-path%3D%22url%28%23c%29%22%3E%20%3Crect%20width%3D%22128%22%20height%3D%22128%22%20fill%3D%22url%28%23bg%29%22/%3E%20%3Cpath%20d%3D%22M-4%20104L26%2080L40%2090L64%2066L88%2088L102%2078L132%2098V132H-4Z%22%20fill%3D%22%23fff%22%20opacity%3D%22.12%22/%3E%20%3Cg%20transform%3D%22translate%2871%2072%29%20rotate%2822%29%20scale%28.8%29%20translate%28-64%20-66%29%22%20fill%3D%22%23000%22%20color%3D%22%23000%22%20opacity%3D%22.18%22%3E%3Cuse%20xlink%3Ahref%3D%22%23dragon%22/%3E%3C/g%3E%20%3Cg%20transform%3D%22translate%2863%2060%29%20rotate%2822%29%20scale%28.9%29%20translate%28-64%20-66%29%22%20fill%3D%22%23fff%22%20color%3D%22%23fff%22%3E%3Cuse%20xlink%3Ahref%3D%22%23dragon%22/%3E%20%3Cpath%20d%3D%22M98%2026L102%2062M98%2026L114%2056M30%2026L26%2062M30%2026L14%2056%22%20stroke%3D%22%23dbe5d2%22%20stroke-width%3D%221.4%22/%3E%20%3Cpath%20d%3D%22M64%2034V86%22%20stroke%3D%22%23dbe5d2%22%20stroke-width%3D%222%22%20stroke-dasharray%3D%223%203%22/%3E%20%3Cpath%20d%3D%22M66.5%2019L69%2020.5L66.5%2022Z%20M61.5%2019L59%2020.5L61.5%2022Z%22%20fill%3D%22%233c4e30%22/%3E%20%3C/g%3E%20%3C/g%3E%20%3Ccircle%20cx%3D%2264%22%20cy%3D%2264%22%20r%3D%2260%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-opacity%3D%22.3%22%20stroke-width%3D%222%22/%3E%20%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap">
@@ -30,11 +30,12 @@ input[type=text]{width:100%;font:16px Barlow,sans-serif;padding:10px 12px;border
 .wrap{max-width:560px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) 18px 40px}
 
 /* home */
-#home{background:linear-gradient(180deg,var(--g2) 0,var(--g) 48%,var(--bg) 48.1%)}
-.hero{display:flex;flex-direction:column;align-items:center;color:#fff;padding:7vh 0 4vh;text-align:center}
-.hero svg{width:116px;height:116px;filter:drop-shadow(0 8px 18px #0005)}
-.hero h1{font:700 64px/1 "Barlow Condensed",sans-serif;margin:14px 0 4px;letter-spacing:1px}
-.hero p{margin:0;opacity:.85;font-size:17px}
+#home{background:var(--bg)}
+.hero{display:flex;flex-direction:column;align-items:center;color:#fff;padding:max(6vh,env(safe-area-inset-top)) 0 0;text-align:center;background:linear-gradient(180deg,var(--g2) 0,var(--g) 100%);overflow:hidden}
+.hero .logo{width:104px;height:104px;filter:drop-shadow(0 8px 18px #0005)}
+.hero h1{font:700 64px/1 "Barlow Condensed",sans-serif;margin:14px 0 0;letter-spacing:1px;position:relative;z-index:1}
+.scene{display:block;width:100%;height:clamp(110px,17vh,160px);margin:-14px 0 -3px}
+#home .wrap{padding-top:4px}
 .menu{display:grid;gap:12px}
 .big{display:flex;align-items:center;gap:16px;text-align:left;padding:18px;min-height:88px;border-radius:18px;background:var(--card);box-shadow:0 6px 20px #2a361f22;border:0}
 .big .ic{flex:none;width:52px;height:52px;border-radius:14px;background:var(--soft);display:grid;place-items:center}
@@ -273,12 +274,16 @@ textarea{resize:vertical}
 
 <!-- HOME -->
 <section id="home" class="view">
-  <div class="wrap">
     <div class="hero">
-      <svg><use href="#logo"/></svg>
-      <h1>Furia #1</h1>
-      <p>Sai cosa vuol dire Tot Dret?</p>
+      <svg class="logo"><use href="#logo"/></svg>
+      <h1>Furie</h1>
+      <svg class="scene" viewBox="0 0 800 220" preserveAspectRatio="none" aria-hidden="true">
+        <path fill="#fff" fill-opacity=".10" d="M0 150 L70 104 L120 128 L200 70 L260 112 L330 60 L420 30 L500 92 L560 64 L640 112 L700 80 L800 130 L800 220 L0 220Z"/>
+        <path fill="#fff" fill-opacity=".16" d="M0 186 L90 150 L170 168 L250 120 L340 98 L413 62 L460 84 L520 112 L600 140 L680 128 L800 168 L800 220 L0 220Z"/>
+        <path fill="var(--bg)" d="M0 204 C120 196 220 210 340 206 C470 202 560 194 680 200 C730 202 770 206 800 204 L800 220 L0 220Z"/>
+      </svg>
     </div>
+  <div class="wrap">
     <div class="menu">
       <button class="big main" id="goCreate">
         <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 19c3-1 4-5 7-6s4 2 6 0 2-6 3-8"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="5" r="1.6"/></svg></span>
@@ -549,7 +554,7 @@ function profile(cv,emptyEl,get,onHover){
 
 function gpx(name,t,stops){
   const pts=t.pts.map((p,i)=>'<trkpt lat="'+p[0].toFixed(6)+'" lon="'+p[1].toFixed(6)+'">'+(t.e.length?'<ele>'+t.e[i].toFixed(1)+'</ele>':'')+'</trkpt>').join('\n');
-  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Furia #1" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>'+esc(name)+'</name></metadata>\n'+(stops||[]).map(st=>{const ty=STYPE[st.type]||STYPE.nota;return '<wpt lat="'+st.lat.toFixed(6)+'" lon="'+st.lng.toFixed(6)+'"><name>'+esc(st.name||ty[1])+'</name>'+(st.note?'<desc>'+esc(st.note)+'</desc>':'')+'<sym>'+ty[2]+'</sym><type>'+esc(ty[1])+'</type></wpt>\n'}).join('')+'<trk><name>'+esc(name)+'</name><trkseg>\n'+pts+'\n</trkseg></trk>\n</gpx>\n';
+  const xml='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Furie" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>'+esc(name)+'</name></metadata>\n'+(stops||[]).map(st=>{const ty=STYPE[st.type]||STYPE.nota;return '<wpt lat="'+st.lat.toFixed(6)+'" lon="'+st.lng.toFixed(6)+'"><name>'+esc(st.name||ty[1])+'</name>'+(st.note?'<desc>'+esc(st.note)+'</desc>':'')+'<sym>'+ty[2]+'</sym><type>'+esc(ty[1])+'</type></wpt>\n'}).join('')+'<trk><name>'+esc(name)+'</name><trkseg>\n'+pts+'\n</trkseg></trk>\n</gpx>\n';
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));
   a.download=name.replace(/[^\w\- àèéìòù]+/gi,'_')+'.gpx';
@@ -957,7 +962,7 @@ $('clear').addEventListener('click',()=>{if(!wps.length)return;snapshot();wps=[]
 $('gpx').addEventListener('click',()=>{
   if(track.pts.length<2){msg('Aggiungi almeno due punti sulla mappa.');return}
   const cur=favs().find(f=>f.id===editingId);
-  gpx(cur?cur.name:'Furia #1 '+new Date().toLocaleDateString('it-IT'),track,stops);
+  gpx(cur?cur.name:'Furie '+new Date().toLocaleDateString('it-IT'),track,stops);
   msg('GPX scaricato. Caricalo su Garmin Connect → Percorsi → Importa.');
 });
 $('search').addEventListener('submit',async ev=>{
@@ -1067,7 +1072,7 @@ $('favF').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!
 $('bkSave').addEventListener('click',()=>{
   const list=favs();
   if(!list.length){info('Nessun percorso','Non hai ancora percorsi da salvare nel backup.');return}
-  const data={app:'Furia #1',version:1,date:new Date().toISOString(),favs:list};
+  const data={app:'Furie',version:1,date:new Date().toISOString(),favs:list};
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
   a.download='furia1-backup-'+new Date().toISOString().slice(0,10)+'.json';
@@ -1078,7 +1083,7 @@ $('bkFile').addEventListener('change',async()=>{
   const file=$('bkFile').files[0];if(!file)return;
   let data=null;try{data=JSON.parse(await file.text())}catch(e){}
   const inc=data&&Array.isArray(data.favs)?data.favs.filter(f=>f&&f.id&&f.name&&Array.isArray(f.wps)):[];
-  if(!inc.length){await info('File non valido','Questo file non è un backup di Furia #1.');return}
+  if(!inc.length){await info('File non valido','Questo file non è un backup di Furie.');return}
   const byId=new Map(favs().map(f=>[f.id,f]));let add=0,upd=0;
   inc.forEach(f=>{const cur=byId.get(f.id);if(!cur){byId.set(f.id,f);add++}else if((f.updated||0)>(cur.updated||0)){byId.set(f.id,f);upd++}});
   if(!add&&!upd){await info('Niente di nuovo','Hai già tutti i percorsi di questo backup.');return}
