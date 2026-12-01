@@ -173,6 +173,11 @@ body.simple .savebtn{font-size:18px;min-height:50px;min-width:110px}
 body.simple .ibtn{width:52px;min-height:50px}
 body.simple .big b{font-size:22px}
 
+/* my position + backup */
+.locbtn{width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:10px;box-shadow:0 2px 10px #0003}
+.locbtn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+.locbtn.on{color:#2563eb}
+.bk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
 /* dialog */
 #dlg{position:fixed;inset:0;z-index:2000;background:#0008;display:none;place-items:center;padding:20px}
 #dlg.on{display:grid}
@@ -287,6 +292,9 @@ body.simple .big b{font-size:22px}
       <h2>I miei preferiti</h2>
     </div>
     <div class="list" id="favList"></div>
+    <div class="bk"><button id="bkSave">Scarica backup</button><button id="bkLoad">Carica backup</button></div>
+    <p class="hint">Il backup è un file con tutti i tuoi percorsi: serve per passarli su un altro telefono o computer.</p>
+    <input type="file" id="bkFile" hidden>
   </div>
 </section>
 
@@ -510,7 +518,7 @@ function dialog({title,text='',input=null,ok='OK',cancel='Annulla',danger=false}
   return new Promise(res=>{
     $('dlgT').textContent=title;$('dlgP').textContent=text;$('dlgP').style.display=text?'block':'none';
     $('dlgIn').style.display=input==null?'none':'block';$('dlgIn').value=input||'';
-    $('dlgOk').textContent=ok;$('dlgNo').textContent=cancel;$('dlgOk').style.background=danger?'var(--red)':'';$('dlgOk').style.borderColor=danger?'var(--red)':'';
+    $('dlgOk').textContent=ok;$('dlgNo').textContent=cancel||'';$('dlgNo').style.display=cancel?'':'none';$('dlgOk').style.gridColumn=cancel?'':'span 2';$('dlgOk').style.background=danger?'var(--red)':'';$('dlgOk').style.borderColor=danger?'var(--red)':'';
     $('dlg').classList.add('on');if(input!=null)setTimeout(()=>$('dlgIn').focus(),50);
     const done=v=>{$('dlg').classList.remove('on');$('dlgOk').onclick=$('dlgNo').onclick=null;$('dlgIn').onkeydown=null;res(v)};
     $('dlgOk').onclick=()=>done(input==null?true:$('dlgIn').value.trim());
@@ -518,6 +526,8 @@ function dialog({title,text='',input=null,ok='OK',cancel='Annulla',danger=false}
     $('dlgIn').onkeydown=e=>{if(e.key==='Enter')$('dlgOk').click()};
   });
 }
+
+const info=(title,text)=>dialog({title,text,cancel:null});
 
 /* ---------- favourites store ---------- */
 const favs=()=>store.get('favs')||[];
@@ -542,9 +552,42 @@ function initMap(){
   (ly[store.get('layer')]||ly['Topografica']).addTo(map);
   L.control.layers(ly,null,{position:'bottomright'}).addTo(map);
   map.on('baselayerchange',e=>store.set('layer',e.name));
+  new LocCtl().addTo(map);
   lines=routeLine(map);
   hover=L.circleMarker([0,0],{radius:7,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false});
   map.on('click',ev=>{if(openP){pane(null);return}if(!drawOn){msg('Modalità Naviga: tocca "Naviga" per tornare a disegnare');return}snapshot();wps.push({lat:ev.latlng.lat,lng:ev.latlng.lng,snap:snapOn});update()});
+}
+
+/* ---------- my position ---------- */
+let geoId=null,meDot=null,meAcc=null,meFirst=false;
+const LocCtl=L.Control.extend({options:{position:'bottomright'},onAdd(){
+  const b=L.DomUtil.create('button','locbtn');b.id='locBtn';b.type='button';b.setAttribute('aria-label','La mia posizione');
+  b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+  L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',locate);return b;
+}});
+function locate(){
+  if(!navigator.geolocation){msg('Posizione non disponibile su questo dispositivo.');return}
+  if(geoId!=null&&meDot&&map.hasLayer(meDot)){map.setView(meDot.getLatLng(),Math.max(map.getZoom(),15));return}
+  if(geoId!=null)return;
+  meFirst=true;msg('Cerco la tua posizione…',true);
+  geoId=navigator.geolocation.watchPosition(p=>{
+    const ll=[p.coords.latitude,p.coords.longitude],acc=Math.min(p.coords.accuracy||0,2000);
+    if(!meDot){
+      meAcc=L.circle(ll,{radius:acc,color:'#2563eb',weight:1,fillOpacity:.12,interactive:false});
+      meDot=L.circleMarker(ll,{radius:8,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1,interactive:false});
+    }
+    meAcc.setLatLng(ll).setRadius(acc).addTo(map);meDot.setLatLng(ll).addTo(map);
+    if(meFirst){meFirst=false;map.setView(ll,Math.max(map.getZoom(),15));msg('')}
+    const b=$('locBtn');if(b)b.classList.add('on');
+  },e=>{
+    stopLocate();
+    msg(e.code===1?'Posizione bloccata: abilitala per questo sito nelle impostazioni del telefono.':'Posizione non trovata. Riprova all\'aperto.');
+  },{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+function stopLocate(){
+  if(geoId!=null)navigator.geolocation.clearWatch(geoId);geoId=null;
+  if(meDot){meDot.remove();meAcc.remove()}
+  const b=$('locBtn');if(b)b.classList.remove('on');
 }
 
 let msgT;
@@ -741,6 +784,32 @@ function showFavs(){
 }
 $('favList').addEventListener('click',e=>{const b=e.target.closest('.fav');if(b)location.hash='percorso-'+b.dataset.id});
 
+/* ---------- backup ---------- */
+$('bkSave').addEventListener('click',()=>{
+  const list=favs();
+  if(!list.length){info('Nessun percorso','Non hai ancora percorsi da salvare nel backup.');return}
+  const data={app:'Furia #1',version:1,date:new Date().toISOString(),favs:list,targets:store.get('targets')||null};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='furia1-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+});
+$('bkLoad').addEventListener('click',()=>{$('bkFile').value='';$('bkFile').click()});
+$('bkFile').addEventListener('change',async()=>{
+  const file=$('bkFile').files[0];if(!file)return;
+  let data=null;try{data=JSON.parse(await file.text())}catch(e){}
+  const inc=data&&Array.isArray(data.favs)?data.favs.filter(f=>f&&f.id&&f.name&&Array.isArray(f.wps)):[];
+  if(!inc.length){await info('File non valido','Questo file non è un backup di Furia #1.');return}
+  const byId=new Map(favs().map(f=>[f.id,f]));let add=0,upd=0;
+  inc.forEach(f=>{const cur=byId.get(f.id);if(!cur){byId.set(f.id,f);add++}else if((f.updated||0)>(cur.updated||0)){byId.set(f.id,f);upd++}});
+  if(!add&&!upd){await info('Niente di nuovo','Hai già tutti i percorsi di questo backup.');return}
+  const next=[...byId.values()].sort((a,b)=>(b.date||0)-(a.date||0));
+  if(!setFavs(next)){await info('Spazio esaurito','Elimina qualche percorso e riprova.');return}
+  if(data.targets&&!store.get('targets'))store.set('targets',data.targets);
+  showFavs();
+  await info('Backup caricato',(add?(add===1?'1 percorso aggiunto':add+' percorsi aggiunti'):'')+(add&&upd?', ':'')+(upd?(upd===1?'1 aggiornato':upd+' aggiornati'):'')+'.');
+});
+
 /* ---------- explore ---------- */
 const COL={run:'#d9480f',trail:'#587246',road:'#2563eb',gravel:'#b7791f',mtb:'#7c3aed',fondo:'#0891b2'};
 let xmap,xgroup;
@@ -868,7 +937,7 @@ $('goImport').addEventListener('click',()=>{$('gpxFile').value='';$('gpxFile').c
 $('gpxFile').addEventListener('change',async()=>{
   const file=$('gpxFile').files[0];if(!file)return;
   let r=null;try{r=parseGpx(await file.text())}catch(e){}
-  if(!r||r.pts.length<2){await dialog({title:'File non valido',text:'In questo file non ho trovato una traccia. Scegli un file .gpx.',ok:'OK',cancel:'Chiudi'});return}
+  if(!r||r.pts.length<2){await info('File non valido','In questo file non ho trovato una traccia. Scegli un file .gpx.');return}
   if(wps.length&&!editingId){
     const ok=await dialog({title:'Hai una traccia in corso',text:'Verrà sostituita da quella del file.',ok:'Continua'});
     if(!ok)return;
@@ -906,6 +975,7 @@ function router(){
   const h=location.hash.slice(1);
   const v=h==='benvenuto'?'welcome':h==='attivita'?'pick':h==='crea'?'editor':h==='preferiti'?'favs':h==='esplora'?'explore':h.startsWith('percorso-')?'detail':'home';
   if(v==='explore')setTimeout(showExplore,0);
+  if(v!=='editor'&&geoId!=null)stopLocate();
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
   if(v==='welcome')startWizard();
   if(v==='home')showHome();
