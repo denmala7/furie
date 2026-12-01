@@ -228,6 +228,11 @@ body.simple .big b{font-size:22px}
         <span class="ic"><svg viewBox="0 0 24 24"><path d="M4 19c3-1 4-5 7-6s4 2 6 0 2-6 3-8"/><circle cx="4" cy="19" r="1.6"/><circle cx="20" cy="5" r="1.6"/></svg></span>
         <span><b>Crea</b><span id="createSub">Disegna una nuova traccia</span></span>
       </button>
+      <button class="big" id="goImport">
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+        <span><b>Carica traccia</b><span>Apri un file GPX e vedilo sulla mappa</span></span>
+      </button>
+      <input type="file" id="gpxFile" hidden>
       <button class="big" id="goFavs">
         <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg></span>
         <span><b>I miei preferiti</b><span id="favCount">Nessun percorso salvato</span></span>
@@ -640,7 +645,7 @@ async function saveRoute(){
   if(track.pts.length<2){msg('Aggiungi almeno due punti sulla mappa.');return}
   const list=favs();
   const cur=list.find(f=>f.id===editingId);
-  const name=await dialog({title:cur?'Aggiorna percorso':'Salva nei preferiti',input:cur?cur.name:'',ok:'Salva'});
+  const name=await dialog({title:cur?'Aggiorna percorso':'Salva nei preferiti',input:cur?cur.name:importName,ok:'Salva'});
   if(!name)return;
   const f={id:cur?cur.id:Date.now().toString(36),name,sport,date:cur?cur.date:Date.now(),updated:Date.now(),wps,
     segs:segs.filter(s=>!s.pending).map(s=>({key:s.key,pts:s.pts}))};
@@ -814,6 +819,64 @@ function finishWizard(){
 function startWizard(){wz=Object.assign({},prof||{});wStep=0;renderStep()}
 
 
+/* ---------- import GPX ---------- */
+let importName='';
+function parseGpx(txt){
+  const doc=new DOMParser().parseFromString(txt,'application/xml');
+  if(doc.getElementsByTagName('parsererror').length)return null;
+  let nodes=[];
+  for(const tag of ['trkpt','rtept','wpt']){nodes=[...doc.getElementsByTagNameNS('*',tag)];if(nodes.length>1)break}
+  const pts=[];
+  nodes.forEach(n=>{
+    const la=parseFloat(n.getAttribute('lat')),lo=parseFloat(n.getAttribute('lon'));
+    if(!isFinite(la)||!isFinite(lo))return;
+    const el=n.getElementsByTagNameNS('*','ele')[0],e=el?parseFloat(el.textContent):NaN;
+    const p=[+la.toFixed(6),+lo.toFixed(6),isFinite(e)?Math.round(e):null];
+    const q=pts[pts.length-1];if(q&&q[0]===p[0]&&q[1]===p[1])return;
+    pts.push(p);
+  });
+  const nm=doc.querySelector('metadata>name, trk>name, rte>name');
+  return{pts,name:nm?nm.textContent.trim():''};
+}
+function rdp(xy,tol){
+  const n=xy.length,keep=new Uint8Array(n);keep[0]=keep[n-1]=1;
+  const st=[[0,n-1]];
+  while(st.length){
+    const [a,b]=st.pop();const [ax,ay]=xy[a],[bx,by]=xy[b],dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+    let md=0,mi=-1;
+    for(let i=a+1;i<b;i++){
+      const [px,py]=xy[i];let t=L2?((px-ax)*dx+(py-ay)*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+      const ex=ax+t*dx-px,ey=ay+t*dy-py,d=ex*ex+ey*ey;if(d>md){md=d;mi=i}
+    }
+    if(mi>=0&&md>tol*tol){keep[mi]=1;st.push([a,mi],[mi,b])}
+  }
+  const out=[];keep.forEach((k,i)=>{if(k)out.push(i)});return out;
+}
+function importTrack(p,name){
+  const kx=111320*Math.cos(p[0][0]*Math.PI/180),proj=a=>a.map(q=>[q[1]*kx,q[0]*110540]);
+  const geo=rdp(proj(p),2).map(i=>p[i]);
+  const xy=proj(geo);
+  let tol=15,idx=rdp(xy,tol);
+  while(idx.length>60){tol*=1.5;idx=rdp(xy,tol)}
+  wps=idx.map(i=>({lat:geo[i][0],lng:geo[i][1],snap:false}));
+  segs=[];
+  for(let k=1;k<idx.length;k++){const a=wps[k-1],b=wps[k];segs.push({key:[a.lat,a.lng,b.lat,b.lng,'line'].join(','),pts:geo.slice(idx[k-1],idx[k]+1)})}
+  editingId=null;store.set('editing',null);history=[];future=[];importName=name;
+  store.set('wps',wps);store.set('segs',segs);
+}
+$('goImport').addEventListener('click',()=>{$('gpxFile').value='';$('gpxFile').click()});
+$('gpxFile').addEventListener('change',async()=>{
+  const file=$('gpxFile').files[0];if(!file)return;
+  let r=null;try{r=parseGpx(await file.text())}catch(e){}
+  if(!r||r.pts.length<2){await dialog({title:'File non valido',text:'In questo file non ho trovato una traccia. Scegli un file .gpx.',ok:'OK',cancel:'Chiudi'});return}
+  if(wps.length&&!editingId){
+    const ok=await dialog({title:'Hai una traccia in corso',text:'Verrà sostituita da quella del file.',ok:'Continua'});
+    if(!ok)return;
+  }
+  importTrack(r.pts,r.name||file.name.replace(/\.gpx$/i,''));
+  location.hash='attivita';
+});
+
 /* ---------- home & router ---------- */
 function showHome(){
   const n=favs().length;
@@ -821,7 +884,7 @@ function showHome(){
   $('createSub').textContent=wps.length&&!editingId?'Riprendi la traccia in corso':'Disegna una nuova traccia';
 }
 $('goCreate').addEventListener('click',async()=>{
-  const reset=()=>{editingId=null;store.set('editing',null);wps=[];segs=[];history=[];store.set('wps',wps);store.set('segs',[])};
+  const reset=()=>{importName='';editingId=null;store.set('editing',null);wps=[];segs=[];history=[];store.set('wps',wps);store.set('segs',[])};
   if(editingId)reset();
   else if(wps.length){
     const r=await dialog({title:'Hai una traccia in corso',text:'Vuoi riprenderla o iniziarne una nuova?',ok:'Riprendi',cancel:'Nuova'});
