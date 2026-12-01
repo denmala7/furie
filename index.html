@@ -541,9 +541,9 @@ let editingId=store.get('editing')||null;
 let history=[],future=[];
 let snapOn=store.get('snap')!==false;
 let track=stats([]);
-const cache=new Map();
+const cache=new Map(),pool=new Map();
 const markers=[];
-let map,lines,hover;
+let map,lines,hover,hit;
 
 function initMap(){
   map=noFlag(L.map('map').setView([45.75,8.9],8));
@@ -554,6 +554,8 @@ function initMap(){
   map.on('baselayerchange',e=>store.set('layer',e.name));
   new LocCtl().addTo(map);
   lines=routeLine(map);
+  hit=L.polyline([],{color:'#000',weight:22,opacity:0}).addTo(map);
+  hit.on('click',insertPoint);
   hover=L.circleMarker([0,0],{radius:7,color:'#fff',weight:3,fillColor:'#d62828',fillOpacity:1,interactive:false});
   map.on('click',ev=>{if(openP){pane(null);return}if(!drawOn){msg('Modalità Naviga: tocca "Naviga" per tornare a disegnare');return}snapshot();wps.push({lat:ev.latlng.lat,lng:ev.latlng.lng,snap:snapOn});update()});
 }
@@ -634,6 +636,31 @@ async function fetchRoute(s,a,b,prof){
   }
 }
 
+function insertPoint(ev){
+  L.DomEvent.stopPropagation(ev);
+  if(openP){pane(null);return}
+  if(!drawOn){msg('Modalità Naviga: tocca "Naviga" per tornare a disegnare');return}
+  if(segs.length!==wps.length-1||segs.some(s=>s.pending))return;
+  const c=ev.latlng,kx=111320*Math.cos(c.lat*Math.PI/180),ky=110540;
+  let best={d:Infinity};
+  segs.forEach((s,k)=>{for(let j=0;j<s.pts.length-1;j++){
+    const a=s.pts[j],b=s.pts[j+1],ax=(a[1]-c.lng)*kx,ay=(a[0]-c.lat)*ky,dx=(b[1]-a[1])*kx,dy=(b[0]-a[0])*ky,L2=dx*dx+dy*dy;
+    let t=L2?-(ax*dx+ay*dy)/L2:0;t=Math.max(0,Math.min(1,t));
+    const ex=ax+t*dx,ey=ay+t*dy,d=ex*ex+ey*ey;if(d<best.d)best={d,k,j,t};
+  }});
+  if(best.k==null)return;
+  const s=segs[best.k],a=s.pts[best.j],b=s.pts[best.j+1],t=best.t;
+  const P=[+(a[0]+(b[0]-a[0])*t).toFixed(6),+(a[1]+(b[1]-a[1])*t).toFixed(6),a[2]!=null&&b[2]!=null?Math.round(a[2]+(b[2]-a[2])*t):null];
+  const wa=wps[best.k],wb=wps[best.k+1];
+  if((P[0]===wa.lat&&P[1]===wa.lng)||(P[0]===wb.lat&&P[1]===wb.lng))return;
+  const w={lat:P[0],lng:P[1],snap:wb.snap},prof=wb.snap?PROFILES[sport]:'line';
+  const A={key:[wa.lat,wa.lng,w.lat,w.lng,prof].join(','),pts:[...s.pts.slice(0,best.j+1),P]};
+  const B={key:[w.lat,w.lng,wb.lat,wb.lng,prof].join(','),pts:[P,...s.pts.slice(best.j+1)]};
+  pool.set(A.key,A.pts);pool.set(B.key,B.pts);
+  snapshot();wps.splice(best.k+1,0,w);segs.splice(best.k,1,A,B);update();
+  msg('Punto aggiunto: trascinalo dove vuoi');
+}
+
 let gen=0;
 async function update(){
   store.set('wps',wps);
@@ -645,7 +672,7 @@ async function update(){
     const a=wps[i-1],b=wps[i];
     const prof=b.snap?PROFILES[sport]:'line';
     const key=[a.lat,a.lng,b.lat,b.lng,prof].join(',');
-    let s=old.find(o=>o.key===key&&!o.pending&&!o.failed);
+    let s=old.find(o=>o.key===key&&!o.pending&&!o.failed)||(pool.has(key)?{key,pts:pool.get(key)}:null);
     if(!s){
       s={key,pts:[[a.lat,a.lng,null],[b.lat,b.lng,null]],pending:prof!=='line'};
       if(s.pending)jobs.push(fetchRoute(s,a,b,prof));
@@ -667,7 +694,8 @@ function render(){
   segs.forEach((s,i)=>(i?s.pts.slice(1):s.pts).forEach(p=>pts.push(p)));
   track=stats(pts);
   const ll=pts.map(p=>[p[0],p[1]]);
-  lines.forEach(l=>l.setLatLngs(ll));
+  lines.forEach(l=>l.setLatLngs(ll));hit.setLatLngs(ll);
+  segs.forEach(s=>{if(!s.pending&&!s.failed)pool.set(s.key,s.pts)});
   $('dist').textContent=fmt(track.dist/1000,1);
   $('up').textContent=fmt(Math.round(track.up));
   $('down').textContent=fmt(Math.round(track.down));
