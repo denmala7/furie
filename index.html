@@ -178,6 +178,9 @@ body.simple .big b{font-size:22px}
 .tres2 .tres{margin:0}
 .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .target .tin{grid-column:1/-1}
+.target .seg3{grid-column:1/-1;grid-template-columns:repeat(3,1fr)}
+#dTime{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+#dTime .target{background:var(--soft)}
 /* my position + backup */
 .locbtn{width:44px;height:44px;padding:0;display:grid;place-items:center;border:0;border-radius:10px;box-shadow:0 2px 10px #0003}
 .locbtn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
@@ -318,12 +321,10 @@ body.simple .big b{font-size:22px}
       <div><b id="dDown"></b><span>m dislivello −</span></div>
     </div>
     <div class="grid g2">
-      <div><b id="dPace"></b><span>passo medio (min/km)</span></div>
-      <div><b id="dSpeed"></b><span>velocità media (km/h)</span></div>
       <div><b id="dMax"></b><span>quota max (m)</span></div>
       <div><b id="dMin"></b><span>quota min (m)</span></div>
     </div>
-    <div class="target" style="margin-bottom:14px"><span class="tl">In quanto tempo vuoi farlo?</span><label class="tin"><input type="text" id="dDur" inputmode="decimal" placeholder="es. 2:30" aria-label="Durata"><span class="unit">ore:minuti</span></label></div>
+    <div id="dTime"><div class="tres2"><div class="tres"><b data-o="1">–</b><span data-l="1"></span></div><div class="tres"><b data-o="2">–</b><span data-l="2"></span></div></div><div class="target"><div class="seg seg3"><button data-m="dur">Tempo</button><button data-m="pace">Passo</button><button data-m="speed">Velocità</button></div><span class="tl"></span><label class="tin"><input type="text" inputmode="decimal" aria-label="Valore"><span class="unit"></span></label></div></div>
     <div class="fig"><canvas id="dProf"></canvas><div class="empty" id="dEmpty">Profilo non disponibile</div></div>
     <div class="acts">
       <button class="primary" id="dGpx">Scarica GPX</button>
@@ -352,7 +353,7 @@ body.simple .big b{font-size:22px}
   </div>
   <div id="bottom">
     <div class="pane" data-p="alt"><div class="fig"><canvas id="prof"></canvas><div class="empty" id="empty">Il profilo altimetrico comparirà qui</div></div></div>
-    <div class="pane" data-p="tempo"><div class="tres2"><div class="tres"><b id="avgPace">–</b><span>passo medio (min/km)</span></div><div class="tres"><b id="avgSpeed">–</b><span>velocità media (km/h)</span></div></div><div class="target"><span class="tl">In quanto tempo vuoi farlo?</span><label class="tin"><input type="text" id="eDur" inputmode="decimal" placeholder="es. 2:30" aria-label="Durata"><span class="unit">ore:minuti</span></label></div></div>
+    <div class="pane" data-p="tempo" id="eTime"><div class="tres2"><div class="tres"><b data-o="1">–</b><span data-l="1"></span></div><div class="tres"><b data-o="2">–</b><span data-l="2"></span></div></div><div class="target"><div class="seg seg3"><button data-m="dur">Tempo</button><button data-m="pace">Passo</button><button data-m="speed">Velocità</button></div><span class="tl"></span><label class="tin"><input type="text" inputmode="decimal" aria-label="Valore"><span class="unit"></span></label></div></div>
     <div class="pane" data-p="opz"><div class="opts" id="opts"><button id="loop" data-tool="loop"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg>Chiudi giro</button><button id="rev" data-tool="rev"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg>Inverti</button><button id="gpx" data-tool="gpx"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Scarica</button><button id="clear" class="danger" data-tool="clear"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Cancella</button></div></div>
     <div class="pane" data-p="cerca"><form id="search"><input type="text" id="q" placeholder="Cerca un luogo…" autocomplete="off"><button>Vai</button></form></div>
     <div class="stats">
@@ -482,24 +483,64 @@ function gpx(name,t){
   document.body.appendChild(a);a.click();a.remove();
 }
 
-/* ---------- duration -> average pace & speed ---------- */
-function parseDur(v){
-  const s=String(v||'').trim().replace(',','.');if(!s)return null;
-  let m;if(s.includes(':')){const [h,mm]=s.split(':');m=(+h||0)*60+(+mm||0)}else m=(+s)*60;
+/* ---------- time / pace / speed ---------- */
+const TM={
+  dur:{q:'In quanto tempo vuoi farlo?',ph:'es. 2:30',unit:'ore:minuti'},
+  pace:{q:'A che passo vai?',ph:'es. 6:30',unit:'min/km'},
+  speed:{q:'A che velocità vai?',ph:'es. 25',unit:'km/h'}
+};
+const LBL={dur:'tempo (h:mm)',pace:'passo medio (min/km)',speed:'velocità media (km/h)'};
+const OUTS={dur:['pace','speed'],pace:['dur','speed'],speed:['dur','pace']};
+function num(v){const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0}
+function parseClock(v,base){ // "2:30" -> 2*base+30 ; "2,5" -> 2.5*base
+  const s=String(v||'').trim();if(!s)return 0;
+  if(s.includes(':')){const [a,b]=s.split(':');return num(a)*base+num(b)}
+  return num(s)*base;
+}
+function totalMin(distM,t){
+  const km=distM/1000;if(!t||!km)return null;
+  let m=0;
+  if(t.m==='dur')m=parseClock(t.v,60);
+  else if(t.m==='pace')m=parseClock(t.v,60)/60*km;
+  else{const sp=num(t.v);m=sp>0?km/sp*60:0}
   return m>0?m:null;
 }
-function showAvg(distM,dur,pEl,sEl){
-  const m=parseDur(dur),km=distM/1000;
-  if(!m||!km){$(pEl).textContent='–';$(sEl).textContent='–';return}
-  const ps=Math.round(m/km*60);
-  $(pEl).textContent=Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0');
-  $(sEl).textContent=fmt(km/(m/60),1);
+const fmtHM=m=>{m=Math.round(m);return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')};
+const fmtMS=m=>{const s=Math.round(m*60);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+function valOf(kind,m,km){return kind==='dur'?fmtHM(m):kind==='pace'?fmtMS(m/km):fmt(km/(m/60),1)}
+function timeText(distM,t){
+  const m=totalMin(distM,t),km=distM/1000;if(!m)return '';
+  return '<br>Tempo '+fmtHM(m)+' · '+fmtMS(m/km)+' min/km · '+fmt(km/(m/60),1)+' km/h';
 }
-function avgText(distM,dur){
-  const m=parseDur(dur),km=distM/1000;if(!m||!km)return '';
-  const ps=Math.round(m/km*60);
-  return '<br>In '+Math.floor(m/60)+':'+String(Math.round(m%60)).padStart(2,'0')+' · '+Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0')+' min/km · '+fmt(km/(m/60),1)+' km/h';
+function timeUI(root,getDist,getT,setT){
+  const inp=root.querySelector('input'),btns=root.querySelectorAll('.seg button');
+  let last={};
+  const show=()=>{
+    const t=getT(),m=totalMin(getDist(),t),km=getDist()/1000;
+    OUTS[t.m].forEach((k,i)=>{
+      root.querySelector('[data-l="'+(i+1)+'"]').textContent=LBL[k];
+      root.querySelector('[data-o="'+(i+1)+'"]').textContent=m?valOf(k,m,km):'–';
+    });
+  };
+  const sync=()=>{
+    const t=getT();
+    btns.forEach(b=>b.classList.toggle('on',b.dataset.m===t.m));
+    root.querySelector('.tl').textContent=TM[t.m].q;
+    inp.placeholder=TM[t.m].ph;root.querySelector('.unit').textContent=TM[t.m].unit;
+    if(inp.value!==(t.v||''))inp.value=t.v||'';
+    show();
+  };
+  btns.forEach(b=>b.addEventListener('click',()=>{
+    const t=getT();if(t.m===b.dataset.m)return;
+    const d=getDist(),km=d/1000,m=(last.v===t.v&&last.d===d&&last.m)||totalMin(d,t);
+    const v=m?valOf(b.dataset.m,m,km):'';
+    last={v,d,m};store.set('tmode',b.dataset.m);
+    setT({m:b.dataset.m,v});sync();
+  }));
+  inp.addEventListener('input',()=>{setT({m:getT().m,v:inp.value});show()});
+  return sync;
 }
+const tgtOf=f=>f&&f.tgt?f.tgt:{m:f&&f.dur?'dur':(store.get('tmode')||'dur'),v:f&&f.dur?f.dur:''};
 
 /* ---------- dialog ---------- */
 function dialog({title,text='',input=null,ok='OK',cancel='Annulla',danger=false}){
@@ -528,7 +569,7 @@ let segs=(store.get('segs')||[]);
 let editingId=store.get('editing')||null;
 let history=[],future=[];
 let snapOn=store.get('snap')!==false;
-let dur=store.get('dur')||'';
+let tgt=store.get('tgt')||{m:store.get('tmode')||'dur',v:''};
 let track=stats([]);
 const cache=new Map(),pool=new Map();
 const markers=[];
@@ -594,7 +635,8 @@ function pane(p){
   setTimeout(()=>{if(map)map.invalidateSize();if(openP==='alt')drawProf()},0);
 }
 function setSport(s){sport=s;store.set('sport',s)}
-function setDur(v){dur=v||'';store.set('dur',dur);if($('eDur').value!==dur)$('eDur').value=dur;showAvg(track.dist,dur,'avgPace','avgSpeed')}
+function setTgt(t){tgt=t;store.set('tgt',tgt);if(syncE)syncE()}
+const syncE=timeUI($('eTime'),()=>track.dist,()=>tgt,t=>{tgt=t;store.set('tgt',tgt)});
 
 function drawMarkers(){
   markers.forEach(m=>m.remove());markers.length=0;
@@ -688,16 +730,15 @@ function render(){
   $('dist').textContent=fmt(track.dist/1000,1);
   $('up').textContent=fmt(Math.round(track.up));
   $('down').textContent=fmt(Math.round(track.down));
-  showAvg(track.dist,dur,'avgPace','avgSpeed');
+  syncE();
   store.set('segs',segs.filter(s=>!s.pending&&!s.failed).map(s=>({key:s.key,pts:s.pts})));
   drawProf();
 }
-$('eDur').addEventListener('input',()=>setDur($('eDur').value));
 const drawProf=profile($('prof'),$('empty'),()=>track,p=>{if(!map)return;p?hover.setLatLng([p[0],p[1]]).addTo(map):hover.remove()});
 
 function loadIntoEditor(f){
   wps=JSON.parse(JSON.stringify(f.wps));segs=JSON.parse(JSON.stringify(f.segs||[]));
-  editingId=f.id;store.set('editing',editingId);setSport(f.sport||'trail');setDur(f.dur);history=[];future=[];
+  editingId=f.id;store.set('editing',editingId);setSport(f.sport||'trail');setTgt(Object.assign({},tgtOf(f)));history=[];future=[];
   store.set('wps',wps);
 }
 
@@ -707,7 +748,7 @@ async function saveRoute(){
   const cur=list.find(f=>f.id===editingId);
   const name=await dialog({title:cur?'Aggiorna percorso':'Salva nei preferiti',input:cur?cur.name:importName,ok:'Salva'});
   if(!name)return;
-  const f={id:cur?cur.id:Date.now().toString(36),name,sport,dur,date:cur?cur.date:Date.now(),updated:Date.now(),wps,
+  const f={id:cur?cur.id:Date.now().toString(36),name,sport,tgt,date:cur?cur.date:Date.now(),updated:Date.now(),wps,
     segs:segs.filter(s=>!s.pending).map(s=>({key:s.key,pts:s.pts}))};
   const next=cur?list.map(x=>x.id===f.id?f:x):[f,...list];
   if(!setFavs(next)){msg('Spazio esaurito: elimina qualche percorso dai preferiti.');return}
@@ -743,7 +784,8 @@ $('search').addEventListener('submit',async ev=>{
 
 /* ---------- detail ---------- */
 let mini,miniLines,miniFlags,miniHover,dTrack=stats([]),dCur=null;
-$('dDur').addEventListener('input',()=>{if(!dCur)return;const v=$('dDur').value;dCur.dur=v;setFavs(favs().map(x=>x.id===dCur.id?Object.assign(x,{dur:v}):x));showAvg(dTrack.dist,v,'dPace','dSpeed')});
+let dTgt={m:'dur',v:''};
+const syncD=timeUI($('dTime'),()=>dTrack.dist,()=>dTgt,t=>{dTgt=t;if(!dCur)return;dCur.tgt=t;setFavs(favs().map(x=>x.id===dCur.id?Object.assign(x,{tgt:t}):x))});
 const drawDProf=profile($('dProf'),$('dEmpty'),()=>dTrack,p=>{if(!mini)return;p?miniHover.setLatLng([p[0],p[1]]).addTo(mini):miniHover.remove()});
 function showDetail(id){
   const f=favs().find(x=>x.id===id);
@@ -759,7 +801,7 @@ function showDetail(id){
   $('dMax').textContent=dTrack.max==null?'–':fmt(Math.round(dTrack.max));
   $('dMin').textContent=dTrack.min==null?'–':fmt(Math.round(dTrack.min));
   $('dSub').textContent=(SPORT[f.sport]||'')+' · creato il '+new Date(f.date).toLocaleDateString('it-IT');
-  $('dDur').value=f.dur||'';showAvg(dTrack.dist,f.dur,'dPace','dSpeed');
+  dTgt=Object.assign({},tgtOf(f));syncD();
   if(!mini){
     mini=noFlag(L.map('mini',{zoomControl:false,attributionControl:true,dragging:true,scrollWheelZoom:false}));
     tiles()['Topografica'].addTo(mini);
@@ -847,7 +889,7 @@ function showExplore(){
       L.polyline(ll,{color:'#fff',weight:8,opacity:.85,interactive:false}).addTo(xgroup);
       L.polyline(ll,{color:COL[f.sport]||COL.trail,weight:4.5,interactive:false}).addTo(xgroup);
       const tap=L.polyline(ll,{color:'#000',weight:22,opacity:0}).addTo(xgroup);
-      tap.bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(SPORT[f.sport]||'')+' · '+fmt(t.dist/1000,1)+' km · '+fmt(Math.round(t.up))+' m D+'+avgText(t.dist,f.dur)+'<br><a href="#percorso-'+esc(f.id)+'">Apri dettagli</a>');
+      tap.bindPopup('<b>'+esc(f.name)+'</b><br>'+esc(SPORT[f.sport]||'')+' · '+fmt(t.dist/1000,1)+' km · '+fmt(Math.round(t.up))+' m D+'+timeText(t.dist,tgtOf(f))+'<br><a href="#percorso-'+esc(f.id)+'">Apri dettagli</a>');
     });
     if(list.length)xmap.fitBounds(xgroup.getBounds(),{padding:[50,50]});
   },30);
@@ -944,7 +986,7 @@ function importTrack(p,name){
   wps=idx.map(i=>({lat:geo[i][0],lng:geo[i][1],snap:false,imp:true}));
   segs=[];
   for(let k=1;k<idx.length;k++){const a=wps[k-1],b=wps[k];segs.push({key:[a.lat,a.lng,b.lat,b.lng,'line'].join(','),pts:geo.slice(idx[k-1],idx[k]+1)})}
-  editingId=null;store.set('editing',null);history=[];future=[];importName=name;setDur('');
+  editingId=null;store.set('editing',null);history=[];future=[];importName=name;setTgt({m:store.get('tmode')||'dur',v:''});
   store.set('wps',wps);store.set('segs',segs);
 }
 $('goImport').addEventListener('click',()=>{$('gpxFile').value='';$('gpxFile').click()});
@@ -967,7 +1009,7 @@ function showHome(){
   $('createSub').textContent=wps.length&&!editingId?'Riprendi la traccia in corso':'Disegna una nuova traccia';
 }
 $('goCreate').addEventListener('click',async()=>{
-  const reset=()=>{importName='';setDur('');editingId=null;store.set('editing',null);wps=[];segs=[];history=[];store.set('wps',wps);store.set('segs',[])};
+  const reset=()=>{importName='';setTgt({m:store.get('tmode')||'dur',v:''});editingId=null;store.set('editing',null);wps=[];segs=[];history=[];store.set('wps',wps);store.set('segs',[])};
   if(editingId)reset();
   else if(wps.length){
     const r=await dialog({title:'Hai una traccia in corso',text:'Vuoi riprenderla o iniziarne una nuova?',ok:'Riprendi',cancel:'Nuova'});
@@ -1010,7 +1052,7 @@ window.addEventListener('hashchange',router);
 setSport(sport);
 setSnap(snapOn);
 setDraw(true);
-$('eDur').value=dur;
+syncE();
 router();
 }
 </script>
