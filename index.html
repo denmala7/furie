@@ -61,6 +61,8 @@ input[type=text]{width:100%;font:16px Barlow,sans-serif;padding:10px 12px;border
 
 /* detail */
 #mini{height:220px;border-radius:16px;overflow:hidden;margin-bottom:14px}
+.minibox{position:relative}
+.v3d{position:absolute;top:10px;right:10px;z-index:1000;min-height:38px;padding:0 12px;font-size:14px;background:var(--card);border-color:var(--line);box-shadow:0 2px 8px #0003}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
 .grid div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
 .grid b{display:block;font:700 26px/1.1 "Barlow Condensed",sans-serif;white-space:nowrap}
@@ -366,7 +368,7 @@ textarea{resize:vertical}
       <h2 id="dName"></h2>
     </div>
     <p class="sub" id="dSub"></p>
-    <div id="mini"></div>
+    <div class="minibox"><div id="mini"></div><button id="d3d" class="v3d" aria-label="Apri la vista 3D">⛰ Vista 3D</button></div>
     <div class="donec" id="dDone">
       <div class="seg"><button data-d="0">Da fare</button><button data-d="1">Fatto</button></div>
       <div id="doneBox" style="display:grid;gap:8px">
@@ -1015,6 +1017,12 @@ function showDetail(id){
   },30);
 }
 $('dGpx').addEventListener('click',()=>{if(dCur&&dTrack.pts.length>1)gpx(dCur.name,dTrack,dCur.stops)});
+$('d3d').addEventListener('click',()=>{
+  if(!dCur||dTrack.pts.length<2){info('Vista 3D','Il percorso non ha abbastanza punti.');return}
+  try{localStorage.setItem('furie_3d',JSON.stringify({id:dCur.id,name:dCur.name,sport:dCur.sport,pts:dTrack.pts.map(p=>[p[0],p[1],p[2]??null]),stops:dCur.stops||[]}))}
+  catch(e){info('Spazio esaurito','Non c\'è spazio per aprire la vista 3D: elimina qualche percorso e riprova.');return}
+  location.href='vista-3d.html?furie';
+});
 function renderDStops(){
   const list=sortedStops(dTrack,dCur.stops);
   $('dStops').innerHTML=list.length?'<h3>Tappe</h3>'+list.map(st=>{const ty=STYPE[st.type]||STYPE.nota;return '<div class="sitem"><i>'+ty[0]+'</i><b>'+esc(st.name||ty[1])+'</b><em>'+esc(stopInfo(dTrack,st,dTgt))+'</em>'+(st.note?'<span>'+esc(st.note)+'</span>':'')+'</div>'}).join(''):'';
